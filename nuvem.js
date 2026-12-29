@@ -60,9 +60,39 @@ window.copia={
  async baixar(hoje,diz){const c=await this.monta(hoje,diz);await downloads.save({filename:c.nome,type:'application/json',data:c.texto});await doc('config/copia').set({data:hoje});return c},
  // envio por e-mail: um script na conta Google do dono recebe a cópia e manda para ele mesmo. A chave fica só no banco e no script
  async codigo(){let e=M.get('config/email');if(!e?.chave){e={chave:[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('')};await doc('config/email').set(e)}
-  return `// Recebe a cópia de segurança do app Manutenção do carro e manda para o seu próprio e-mail.
+  return `// App Manutenção do carro: manda a cópia de segurança para o seu próprio e-mail e mantém o banco ativo.
 // Não compartilhe este código: a chave abaixo é só sua.
 const CHAVE = '${e.chave}';
+
+// Execute esta função uma vez: ela liga a chamada automática ao banco, a cada 6 horas.
+function ativar() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'manterAtivo').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('manterAtivo').timeBased().everyHours(6).create();
+  const ok = manterAtivo();
+  if (ok) avisa('Banco do carro: vigia ligado', 'Tudo certo. O banco respondeu, e a chamada automática está ligada. Você só recebe outro e-mail se ele parar de responder.');
+  console.log(ok ? 'Tudo certo: vigia ligado.' : 'A chamada automática foi ligada, mas o banco não respondeu agora.');
+}
+
+function manterAtivo() {
+  for (let i = 0; i < 3; i++) {
+    if (i) Utilities.sleep(20000);
+    try {
+      const r = UrlFetchApp.fetch('${URL_}/rest/v1/rpc/ativo', { headers: { apikey: '${CHAVE}' }, muteHttpExceptions: true });
+      if (r.getResponseCode() === 200 && r.getContentText().trim() === 'true') return true;
+    } catch (x) {}
+  }
+  // no máximo um aviso por dia
+  const p = PropertiesService.getScriptProperties(), dia = new Date().toDateString();
+  if (p.getProperty('aviso') !== dia) {
+    avisa('Atenção: o banco do carro não respondeu', 'O projeto pode ter sido pausado. Entre em https://supabase.com/dashboard, abra o projeto e, se ele estiver pausado, clique em Resume project. Seus dados não se perdem.');
+    p.setProperty('aviso', dia);
+  }
+  return false;
+}
+
+function avisa(assunto, texto) {
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: assunto, body: texto });
+}
 
 function doPost(e) {
   const responde = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
