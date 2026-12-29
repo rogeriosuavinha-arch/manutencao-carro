@@ -45,8 +45,23 @@ const B=()=>sb.storage.from('anexos');
 const assets={async upload(b){const id=crypto.randomUUID(),{error}=await B().upload(id,b,{contentType:b.type||'application/octet-stream'});if(error)falha(error);return{id,contentType:b.type}},
  async delete(id){const{error}=await B().remove([id]);if(error)falha(error)}};
 window.urlAnexo=async id=>{const{data,error}=await B().createSignedUrl(id,3600);if(error)falha(error);return data.signedUrl};
-const downloads={async save({filename,data}){const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),2e4)}};
+const downloads={async save({filename,data,type='text/csv;charset=utf-8'}){const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),2e4)}};
 window.claude={use:async n=>({db:{doc,collection},assets,downloads}[n])};
+
+// ---- cópia de segurança: um arquivo com todos os registros e anexos. Restaurar só acrescenta ou substitui, nunca apaga
+const COLS=['config','planos','servicos','leituras','abastecimentos','despesas'],APP='manutencao-carro';
+const lista=async()=>{const t=[];for(let i=0;;i+=100){const{data,error}=await B().list('',{limit:100,offset:i});if(error)falha(error);t.push(...data.filter(x=>x.id));if(data.length<100)return t}};
+const b64=b=>new Promise((ok,no)=>{const l=new FileReader();l.onload=()=>ok(l.result.split(',')[1]||'');l.onerror=()=>no(l.error);l.readAsDataURL(b)});
+window.copia={
+ async baixar(hoje,diz){await le();const documentos=[...M].filter(([k])=>k!=='config/copia').map(([k,dados])=>{const i=k.indexOf('/');return{colecao:k.slice(0,i),id:k.slice(i+1),dados}}),L=await lista(),anexos=[];
+  for(const x of L){diz(`Baixando anexos: ${anexos.length+1} de ${L.length}…`);const{data,error}=await B().download(x.name);if(error)falha(error);anexos.push({id:x.name,tipo:x.metadata?.mimetype||data.type,dados:await b64(data)})}
+  await downloads.save({filename:`copia-manutencao-${hoje}.json`,type:'application/json',data:JSON.stringify({app:APP,versao:1,data:hoje,documentos,anexos})});
+  await doc('config/copia').set({data:hoje});return{registros:documentos.length,anexos:anexos.length}},
+ abrir(t){let c;try{c=JSON.parse(t)}catch{return null}const ob=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  return ob(c)&&c.app===APP&&c.versao===1&&Array.isArray(c.documentos)&&c.documentos.length&&Array.isArray(c.anexos)&&c.documentos.every(d=>ob(d)&&COLS.includes(d.colecao)&&/^[\w-]{1,80}$/.test(d.id)&&ob(d.dados))&&c.anexos.every(a=>ob(a)&&/^[\w-]{1,80}$/.test(a.id)&&typeof a.dados==='string')?c:null},
+ async restaurar(c,diz){const tem=new Set((await lista()).map(x=>x.name)),F=c.anexos.filter(a=>!tem.has(a.id));let n=0;
+  for(const a of F){diz(`Enviando anexos: ${++n} de ${F.length}…`);const b=Uint8Array.from(atob(a.dados),x=>x.charCodeAt(0)),{error}=await B().upload(a.id,new Blob([b],{type:a.tipo}),{contentType:a.tipo||'application/octet-stream'});if(error)falha(error)}
+  diz('Gravando os registros…');const{error}=await T().upsert(c.documentos.map(({colecao,id,dados})=>({colecao,id,dados})));if(error)falha(error);await le();avisaTodos()}};
 
 async function abre(){
  try{await le()}catch{mostra('entrar');diz('Não foi possível carregar os dados. Verifique a conexão e tente de novo. Se continuar, o projeto do Supabase pode estar pausado.',1);return}
