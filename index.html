@@ -77,6 +77,7 @@ body.fora>header,body.fora>main,body.fora>nav,body.fora>footer{display:none!impo
 .grp .sub{padding:0 16px 14px}.grp .sub .item{border:0;border-top:1px solid var(--line);border-radius:0;background:none}.grp .sub .ring{display:none}.grp .sub summary{grid-template-columns:minmax(0,1fr) 22px;padding:11px 0;border-radius:0}.grp .sub h3{font-size:15px;font-weight:600}.grp .sub .res{color:var(--mut)}.grp .sub .item.v .res{color:var(--red)}.grp .sub .item.p .res{color:var(--warn)}.grp .sub .det{padding:0 0 10px}.item details:not([open])>summary .sx{transform:none}.grp .reg{width:100%;margin-top:8px}.gh{margin:12px 0 0;font-size:14px;color:var(--mut);font-weight:600}
 #cont:not(:has(.n)){grid-template-columns:1fr 1fr 1fr}
 #bVeic{background:none;border-color:transparent;box-shadow:none;margin-right:-10px}#bVeic:active{opacity:.6}
+.xf{position:sticky;top:-8px;z-index:2;display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;margin:-8px -8px -36px auto;border-radius:50%;background:var(--card);border-color:transparent}.xf:hover{background:var(--fill)}dialog form h2{padding-right:44px}
 </style></head><body class="fora">
 <section id="login" hidden><img src="carro.webp" width="837" height="445" alt=""><form id="lForm" novalidate><h2 id="lT">Entrar</h2><label id="lEmL">E-mail<input id="lEm" type="email" autocomplete="username"></label><label id="lSeL">Senha<input id="lSe" type="password" autocomplete="current-password"></label><p id="lMsg" role="status" hidden></p><button class="pri" id="lOk">Entrar</button><button type="button" class="lk" id="lCriar">Primeiro acesso: criar senha</button><button type="button" class="lk" id="lEsq">Esqueci a senha</button><button type="button" class="lk" id="lVolta" hidden>Voltar</button></form></section>
 <header><div class="w hero">
@@ -192,6 +193,7 @@ function gastos(){const G=gastosL(),h=hoje(),mes=[];for(let i=11;i>=0;i--)mes.pu
 // formulários
 $('vCor').innerHTML=Object.keys(CORES).map(c=>`<option>${c}</option>`).join('');
 $('sCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+for(const f of document.querySelectorAll('dialog form')){f.querySelector('input,select').autofocus=true;f.insertAdjacentHTML('beforebegin','<button type="button" class="xf" data-act="fecha" aria-label="Fechar sem salvar" title="Fechar sem salvar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>')}
 for(const f of document.querySelectorAll('dialog form'))f.insertAdjacentHTML('beforeend','<p class="note err e" role="alert" hidden></p><div class="row"><button class="pri">Salvar</button><button type="button" data-act="fecha">Cancelar</button><button type="button" class="lk xdel" data-act="delplano" hidden>Excluir item</button></div>');
 const DATA={dKm:'kData',dVeic:'vData',dAbast:'aData',dServ:'sData'};
 const campos=d=>[...$(d).querySelectorAll('[id]')].filter(e=>/INPUT|SELECT|TEXTAREA/.test(e.tagName)&&e.type!=='file');
