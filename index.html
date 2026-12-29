@@ -90,6 +90,7 @@ summary,button,a{-webkit-tap-highlight-color:transparent}
 .puxa{display:none}
 @media(max-width:699px){#dItem .puxa{display:block;width:40px;height:4px;margin:-10px auto 14px;border-radius:2px;background:#56625d}#dItem{overscroll-behavior:contain}#dItem.solta{transition:height .24s cubic-bezier(.2,.8,.2,1),transform .24s cubic-bezier(.2,.8,.2,1),border-radius .24s}#dItem.cheia{height:100dvh;max-height:100dvh;border-radius:0;padding-top:calc(22px + env(safe-area-inset-top))}}
 nav{background:var(--bg);border-top:0;will-change:transform}nav a{font-size:0;gap:0;padding:8px 4px}nav a span{padding:7px 22px}nav a[aria-current] span{background:var(--fill)}nav .i{width:23px;height:23px}nav.enc{transition:transform .18s ease-out}
+nav .w{transition:opacity .2s}nav.calma .w{opacity:.38;transition-duration:.9s}nav:focus-within .w:has(:focus-visible){opacity:1}
 </style></head><body class="fora">
 <section id="login" hidden><img src="carro.webp" width="837" height="445" alt=""><form id="lForm" novalidate><h2 id="lT">Entrar</h2><label id="lEmL">E-mail<input id="lEm" type="email" autocomplete="username"></label><label id="lSeL">Senha<input id="lSe" type="password" autocomplete="current-password"></label><p id="lMsg" role="status" hidden></p><button class="pri" id="lOk">Entrar</button><button type="button" class="lk" id="lCriar">Primeiro acesso: criar senha</button><button type="button" class="lk" id="lEsq">Esqueci a senha</button><button type="button" class="lk" id="lVolta" hidden>Voltar</button></form></section>
 <header><div class="w hero">
@@ -163,6 +164,9 @@ const GR=[['v','Vencidos','vencido'],['p','Em breve','em breve'],['o','Em dia','
  const mostra=()=>{clearTimeout(t);o=0;y=scrollY;n.classList.add('enc');poe()};
  addEventListener('scroll',()=>{const a=Math.min(max(),Math.max(0,scrollY)),h=n.offsetHeight,d=a-y;y=a;if(document.querySelector('dialog[open]'))return;n.classList.remove('enc');o=a<=4?0:Math.min(h,Math.max(0,o+d));poe();clearTimeout(t);t=setTimeout(()=>{n.classList.add('enc');o=o>h/2&&y>4?h:0;poe()},140)},{passive:true});
  addEventListener('hashchange',mostra);addEventListener('resize',mostra);n.addEventListener('focusin',mostra)}
+// parado por 3 s: os botões de baixo ficam apagados, mas seguem funcionando
+{const n=document.querySelector('nav');let t=0;const acorda=()=>{n.classList.remove('calma');clearTimeout(t);t=setTimeout(()=>n.classList.add('calma'),3000)};
+ for(const e of['pointerdown','pointermove','touchmove','scroll','keydown','hashchange'])addEventListener(e,acorda,{passive:true,capture:true});acorda()}
 // painel no celular: arrastar para cima deixa em tela cheia; para baixo volta ao meio ou fecha
 {const d=()=>$('dItem'),todos=v=>{for(const x of $('iC').querySelectorAll('details'))x.open=v};let g=null;const solta=(alt,fim)=>{const e=d();e.classList.add('solta');e.style.height=alt+'px';e.style.transform='';let ok=false;const f=()=>{if(ok)return;ok=true;e.classList.remove('solta');e.style.cssText='';fim?.()};setTimeout(f,260)};
  document.addEventListener('touchstart',e=>{const x=d();if(!x.open||e.touches.length>1||!x.contains(e.target)||innerWidth>699||x.classList.contains('solta')){g=null;return}g={y:e.touches[0].clientY,x:e.touches[0].clientX,h:x.offsetHeight,t:e.timeStamp,topo:x.scrollTop<=0,cheia:x.classList.contains('cheia'),on:false}},{passive:true});
