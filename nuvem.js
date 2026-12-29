@@ -49,14 +49,46 @@ const downloads={async save({filename,data,type='text/csv;charset=utf-8'}){const
 window.claude={use:async n=>({db:{doc,collection},assets,downloads}[n])};
 
 // ---- cópia de segurança: um arquivo com todos os registros e anexos. Restaurar só acrescenta ou substitui, nunca apaga
-const COLS=['config','planos','servicos','leituras','abastecimentos','despesas'],APP='manutencao-carro';
+const COLS=['config','planos','servicos','leituras','abastecimentos','despesas'],APP='manutencao-carro',FORA=['config/copia','config/email'],END=/^https:\/\/script\.google\.com\/(a\/)?macros\/(?:[\w.-]+\/)?s\/[\w-]+\/exec$/;
 const lista=async()=>{const t=[];for(let i=0;;i+=100){const{data,error}=await B().list('',{limit:100,offset:i});if(error)falha(error);t.push(...data.filter(x=>x.id));if(data.length<100)return t}};
 const b64=b=>new Promise((ok,no)=>{const l=new FileReader();l.onload=()=>ok(l.result.split(',')[1]||'');l.onerror=()=>no(l.error);l.readAsDataURL(b)});
 window.copia={
- async baixar(hoje,diz){await le();const documentos=[...M].filter(([k])=>k!=='config/copia').map(([k,dados])=>{const i=k.indexOf('/');return{colecao:k.slice(0,i),id:k.slice(i+1),dados}}),L=await lista(),anexos=[];
+ vale:u=>END.test(u),
+ async monta(hoje,diz){await le();const documentos=[...M].filter(([k])=>!FORA.includes(k)).map(([k,dados])=>{const i=k.indexOf('/');return{colecao:k.slice(0,i),id:k.slice(i+1),dados}}),L=await lista(),anexos=[];
   for(const x of L){diz(`Baixando anexos: ${anexos.length+1} de ${L.length}…`);const{data,error}=await B().download(x.name);if(error)falha(error);anexos.push({id:x.name,tipo:x.metadata?.mimetype||data.type,dados:await b64(data)})}
-  await downloads.save({filename:`copia-manutencao-${hoje}.json`,type:'application/json',data:JSON.stringify({app:APP,versao:1,data:hoje,documentos,anexos})});
-  await doc('config/copia').set({data:hoje});return{registros:documentos.length,anexos:anexos.length}},
+  return{nome:`copia-manutencao-${hoje}.json`,texto:JSON.stringify({app:APP,versao:1,data:hoje,documentos,anexos}),registros:documentos.length,anexos:anexos.length}},
+ async baixar(hoje,diz){const c=await this.monta(hoje,diz);await downloads.save({filename:c.nome,type:'application/json',data:c.texto});await doc('config/copia').set({data:hoje});return c},
+ // envio por e-mail: um script na conta Google do dono recebe a cópia e manda para ele mesmo. A chave fica só no banco e no script
+ async codigo(){let e=M.get('config/email');if(!e?.chave){e={chave:[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('')};await doc('config/email').set(e)}
+  return `// Recebe a cópia de segurança do app Manutenção do carro e manda para o seu próprio e-mail.
+// Não compartilhe este código: a chave abaixo é só sua.
+const CHAVE = '${e.chave}';
+
+function doPost(e) {
+  const responde = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  try {
+    const p = JSON.parse(e.postData.contents);
+    if (p.chave !== CHAVE) return responde({ erro: 'chave' });
+    if (JSON.parse(p.texto).app !== '${APP}') return responde({ erro: 'arquivo' });
+    MailApp.sendEmail({
+      to: Session.getEffectiveUser().getEmail(),
+      subject: 'Cópia de segurança do carro - ' + p.dia,
+      body: 'Em anexo está a cópia de segurança com ' + p.registros + ' registros e ' + p.anexos + ' anexos.\\n\\n' +
+        'O arquivo só serve para o app: não precisa abrir. Para trazer os dados de volta, baixe o anexo e, no app, ' +
+        'toque em Cópia de segurança > Restaurar de um arquivo.',
+      attachments: [Utilities.newBlob(p.texto, 'application/json', p.nome)]
+    });
+    return responde({ ok: true });
+  } catch (x) {
+    return responde({ erro: String(x) });
+  }
+}
+`},
+ async enviar(hoje,dia,diz,url){const e=M.get('config/email'),u=url||e?.url,no=m=>{throw{aviso:m}};if(!e?.chave||!END.test(u||''))no('Falta configurar o envio por e-mail.');
+  const c=await this.monta(hoje,diz);if(new Blob([c.texto]).size>17e6)no('A cópia ficou grande demais para o e-mail. Use Baixar no aparelho.');diz('Enviando o e-mail…');
+  let r;try{r=await(await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',body:JSON.stringify({chave:e.chave,dia,nome:c.nome,texto:c.texto,registros:c.registros,anexos:c.anexos}),signal:AbortSignal.timeout(9e4)})).json()}catch{no('O Google não respondeu como esperado. Veja se o e-mail chegou antes de tentar de novo. Se não chegou, confira a internet e se o acesso do script está como "Qualquer pessoa".')}
+  if(!r?.ok)no(r?.erro==='chave'?'O código colado no Google não é o deste app. Copie de novo e refaça a implantação.':'O Google recusou o envio. Tente mais tarde ou use Baixar no aparelho.');
+  if(url)await doc('config/email').set({...e,url});await doc('config/copia').set({data:hoje});return c},
  abrir(t){let c;try{c=JSON.parse(t)}catch{return null}const ob=x=>x&&typeof x==='object'&&!Array.isArray(x);
   return ob(c)&&c.app===APP&&c.versao===1&&Array.isArray(c.documentos)&&c.documentos.length&&Array.isArray(c.anexos)&&c.documentos.every(d=>ob(d)&&COLS.includes(d.colecao)&&/^[\w-]{1,80}$/.test(d.id)&&ob(d.dados))&&c.anexos.every(a=>ob(a)&&/^[\w-]{1,80}$/.test(a.id)&&typeof a.dados==='string')?c:null},
  async restaurar(c,diz){const tem=new Set((await lista()).map(x=>x.name)),F=c.anexos.filter(a=>!tem.has(a.id));let n=0;
