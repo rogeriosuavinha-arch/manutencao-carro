@@ -15,7 +15,7 @@ function entende(texto,hoje){
  const cand=lit.map(x=>x[1]).filter(v=>v>=1&&v<=100);
  const bom=cand.find(v=>r.total&&ok(v,r.total)&&(!preco||Math.abs(v*preco-r.total)<Math.max(.1,r.total*.02)))??cand.find(v=>r.total&&ok(v,r.total))??(r.total?undefined:cand[0]);
  if(bom)r.litros=bom;
- const T=L.join(' ');r.comb=/ETANOL|ALCOOL|\bETAN/.test(T)?'Etanol':/GASOL/.test(T)?'Gasolina':/DIESEL/.test(T)?'Diesel':/\bGNV\b/.test(T)?'GNV':undefined;if(!r.comb)delete r.comb;
+ const T=L.join(' ');r.comb=/ETANOL|ALCOOL|\bETAN/.test(T)?'Etanol':/GASOL/.test(T)?'Gasolina':undefined;if(!r.comb)delete r.comb;
  return r}
 // Cinza, tamanho padrão e fundo uniforme: tira sombra e papel amarelado antes de ler.
 async function prepara(f){const b=await createImageBitmap(f),k=Math.min(3,1700/Math.min(b.width,b.height*.8),2600/Math.max(b.width,b.height)),w=Math.round(b.width*k),h=Math.round(b.height*k),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(b,0,0,w,h);b.close?.();
